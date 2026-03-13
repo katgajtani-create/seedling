@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Seedling — Sobriety Support</title>
+  <meta name="description" content="A private, AI-powered sobriety companion. Track your days, surf your urges, and talk to Sage whenever you need support." />
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#3d5c3d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Seedling" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sage: #5a7a5a; --sage-light: #e8f0e8; --sage-mid: #a8c4a8; --moss: #3d5c3d;
+      --sand: #f5f0e8; --warm: #c4956a; --warm-light: #f5e8d8; --text: #2c3e2c;
+      --muted: #6b7c6b; --white: #fdfcf8; --danger: #b03030; --danger-light: #fdf0ef;
+      --info: #1a5f7a; --info-light: #e8f4f8;
+    }
+    body { font-family: 'DM Sans', sans-serif; background: var(--sand); color: var(--text); overscroll-behavior: none; }
+    .app { max-width: 430px; margin: 0 auto; min-height: 100svh; background: var(--white); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+
+    /* ── NAV ── */
+    .topbar { position: relative; z-index: 2; padding: 16px 20px 0; display: flex; justify-content: space-between; align-items: center; background: transparent; }
+    .app-name { font-family: 'Lora', serif; font-size: 18px; color: var(--moss); font-weight: 500; }
+    .nav-tabs { display: flex; gap: 3px; background: rgba(255,255,255,0.65); border-radius: 20px; padding: 3px; border: 0.5px solid rgba(90,122,90,0.2); }
+    .nav-tab { padding: 5px 9px; border-radius: 16px; font-size: 11px; font-weight: 500; cursor: pointer; color: var(--muted); border: none; background: none; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .nav-tab.active { background: var(--white); color: var(--moss); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .view { display: none; flex-direction: column; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .view.active { display: flex; }
+
+    /* ── BG ── */
+    .bg-leaves { position: absolute; top: 0; left: 0; width: 100%; height: 240px; background: linear-gradient(160deg,#d4e8d4 0%,#e8f4e0 40%,#f0f5e8 100%); z-index: 0; overflow: hidden; pointer-events: none; }
+
+    /* ── ONBOARDING ── */
+    .onboard { position: absolute; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--white); overflow-y: auto; }
+    .onboard.hidden { display: none; }
+    .ob-step { display: none; flex-direction: column; flex: 1; }
+    .ob-step.active { display: flex; }
+    .ob-welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; background: linear-gradient(160deg,#d4e8d4 0%,#f0f5e8 100%); }
+    .ob-leaf { font-size: 52px; margin-bottom: 16px; }
+    .ob-title { font-family: 'Lora', serif; font-size: 24px; color: var(--moss); margin-bottom: 8px; }
+    .ob-sub { font-size: 13px; color: var(--muted); line-height: 1.7; margin-bottom: 24px; }
+    .ob-disclosure { background: var(--white); border: 0.5px solid rgba(90,122,90,0.25); border-radius: 14px; padding: 16px; width: 100%; margin-bottom: 20px; text-align: left; }
+    .ob-disc-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+    .ob-disc-row:last-child { margin-bottom: 0; }
+    .ob-disc-icon { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+    .ob-disc-text { font-size: 12px; color: var(--text); line-height: 1.55; }
+    .ob-disc-text strong { font-weight: 500; color: var(--moss); }
+    .ob-btn { width: 100%; background: var(--moss); color: var(--white); border: none; border-radius: 13px; padding: 14px; font-size: 15px; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; }
+    .ob-btn:hover { background: var(--sage); }
+    .ob-btn.secondary { background: none; border: 0.5px solid rgba(90,122,90,0.3); color: var(--moss); margin-top: 8px; }
+    .eu-note { font-size: 10px; color: var(--muted); text-align: center; margin-top: 10px; }
+    .ob-form { flex: 1; padding: 32px 24px; display: flex; flex-direction: column; }
+    .ob-step-label { font-size: 11px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px; }
+    .ob-form-title { font-family: 'Lora', serif; font-size: 21px; color: var(--moss); margin-bottom: 6px; }
+    .ob-form-sub { font-size: 13px; color: var(--muted); margin-bottom: 20px; line-height: 1.55; }
+    .ob-input { width: 100%; border: 0.5px solid rgba(90,122,90,0.3); border-radius: 12px; padding: 13px 14px; font-size: 15px; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--sand); margin-bottom: 16px; }
+    .ob-input:focus { outline: none; border-color: var(--sage); }
+    .ob-spacer { flex: 1; min-height: 16px; }
+
+    /* voice step */
+    .why-container { flex: 1; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; }
+    .why-prompt { font-family: 'Lora', serif; font-size: 20px; color: var(--moss); text-align: center; margin-bottom: 6px; }
+    .why-prompt-sub { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 28px; line-height: 1.6; }
+    .mic-area { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 20px; width: 100%; }
+    .mic-btn { width: 88px; height: 88px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; background: var(--moss); position: relative; transition: all 0.2s; }
+    .mic-btn.recording { background: var(--danger); animation: pulse-ring 1.2s infinite; }
+    .mic-btn.done { background: var(--sage); }
+    @keyframes pulse-ring { 0%{box-shadow:0 0 0 0 rgba(176,48,48,0.4)} 70%{box-shadow:0 0 0 18px rgba(176,48,48,0)} 100%{box-shadow:0 0 0 0 rgba(176,48,48,0)} }
+    .mic-btn svg { width: 34px; height: 34px; fill: var(--white); }
+    .mic-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 20px; }
+    .mic-status.active { color: var(--danger); font-weight: 500; }
+    .mic-status.done { color: var(--sage); font-weight: 500; }
+    .transcript-box { width: 100%; background: var(--sage-light); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 13px; padding: 14px; font-size: 13px; color: var(--text); line-height: 1.6; min-height: 60px; font-style: italic; display: none; }
+    .transcript-box.show { display: block; }
+    .why-or { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0; }
+    .why-or span { font-size: 11px; color: var(--muted); }
+    .why-or::before,.why-or::after { content: ''; flex: 1; height: 0.5px; background: rgba(90,122,90,0.2); }
+    .why-textarea { width: 100%; border: 0.5px solid rgba(90,122,90,0.25); border-radius: 12px; padding: 12px 13px; font-size: 13px; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--sand); resize: none; height: 80px; }
+    .why-textarea:focus { outline: none; border-color: var(--sage); }
+
+    /* summary step */
+    .summary-container { flex: 1; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; }
+    .summary-spinner { width: 38px; height: 38px; border: 3px solid var(--sage-light); border-top-color: var(--moss); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .summary-card { background: var(--sage-light); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 16px; padding: 20px; width: 100%; margin-bottom: 14px; display: none; }
+    .summary-card.show { display: block; }
+    .summary-label { font-size: 11px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .summary-quote { font-family: 'Lora', serif; font-size: 16px; color: var(--moss); line-height: 1.7; font-style: italic; }
+    .summary-edit { font-size: 12px; color: var(--sage); text-decoration: underline; cursor: pointer; margin-bottom: 16px; display: none; }
+
+    /* ── HOME ── */
+    .home-hero { position: relative; z-index: 1; padding: 22px 20px 0; text-align: center; }
+    .days-ring { width: 130px; height: 130px; margin: 0 auto 10px; position: relative; }
+    .days-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .days-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .days-number { font-family: 'Lora', serif; font-size: 34px; font-weight: 500; color: var(--moss); line-height: 1; }
+    .days-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+    .home-subtitle { font-family: 'Lora', serif; font-size: 14px; color: var(--moss); font-style: italic; margin-bottom: 3px; }
+    .home-date { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+    .streak-row { display: flex; gap: 4px; padding: 8px 16px; position: relative; z-index: 1; }
+    .streak-day { flex: 1; aspect-ratio: 1; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); }
+    .streak-day.done { background: var(--sage-light); color: var(--moss); font-weight: 500; }
+    .streak-day.today { background: var(--moss); color: var(--white); font-weight: 500; }
+    .cards-grid { padding: 0 14px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; z-index: 1; }
+    .stat-card { background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 12px; padding: 12px; }
+    .stat-card.full { grid-column: span 2; }
+    .stat-icon { font-size: 15px; margin-bottom: 5px; }
+    .stat-num { font-family: 'Lora', serif; font-size: 20px; font-weight: 500; color: var(--moss); }
+    .stat-desc { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .why-home-card { margin: 0 14px 10px; background: linear-gradient(135deg,#e8f4e0,#f0f5e8); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 13px; padding: 14px 16px; position: relative; z-index: 1; cursor: pointer; }
+    .why-home-label { font-size: 10px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+    .why-home-text { font-family: 'Lora', serif; font-size: 13px; color: var(--moss); line-height: 1.65; font-style: italic; }
+    .urge-btn { margin: 0 14px 20px; background: var(--moss); color: var(--white); border: none; border-radius: 12px; padding: 14px; font-size: 14px; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; width: calc(100% - 28px); transition: all 0.18s; position: relative; z-index: 1; }
+    .urge-btn:hover { background: var(--sage); }
+
+    /* ── LIBRARY ── */
+    .lib-header { background: linear-gradient(160deg,#d4e8d4,#e8f4e0); padding: 22px 20px 16px; }
+    .lib-title { font-family: 'Lora', serif; font-size: 19px; color: var(--moss); margin-bottom: 3px; }
+    .lib-sub { font-size: 12px; color: var(--muted); }
+    .lib-filters { display: flex; gap: 6px; padding: 12px 14px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .lib-filter { padding: 5px 11px; border-radius: 14px; border: 0.5px solid rgba(90,122,90,0.25); background: var(--white); font-size: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; flex-shrink: 0; }
+    .lib-filter.active { background: var(--sage-light); border-color: var(--sage); color: var(--moss); font-weight: 500; }
+    .lib-list { padding: 6px 14px 20px; display: flex; flex-direction: column; gap: 9px; }
+    .strategy-card { background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 13px; padding: 13px 14px; cursor: pointer; }
+    .strategy-card:hover { border-color: var(--sage); background: var(--sage-light); }
+    .strategy-top { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
+    .strategy-icon { width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .strategy-name { font-size: 14px; font-weight: 500; color: var(--text); }
+    .strategy-tag { margin-left: auto; font-size: 10px; padding: 3px 7px; border-radius: 7px; background: var(--sage-light); color: var(--moss); font-weight: 500; white-space: nowrap; }
+    .strategy-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .strategy-time { font-size: 11px; color: var(--sage); margin-top: 4px; font-weight: 500; }
+    .detail-view { display: none; flex-direction: column; flex: 1; overflow-y: auto; }
+    .detail-view.open { display: flex; }
+    .detail-back { padding: 14px 16px 0; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--moss); font-size: 13px; font-weight: 500; }
+    .detail-hero { padding: 18px; background: var(--sage-light); margin: 10px 14px; border-radius: 14px; text-align: center; }
+    .detail-icon { font-size: 32px; margin-bottom: 7px; }
+    .detail-name { font-family: 'Lora', serif; font-size: 19px; color: var(--moss); margin-bottom: 3px; }
+    .detail-tagline { font-size: 12px; color: var(--muted); font-style: italic; }
+    .detail-body { padding: 0 14px 22px; }
+    .detail-section { margin-bottom: 14px; }
+    .detail-section-title { font-size: 11px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; }
+    .step-item { display: flex; gap: 9px; margin-bottom: 9px; align-items: flex-start; }
+    .step-num { width: 20px; height: 20px; border-radius: 50%; background: var(--moss); color: var(--white); font-size: 10px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+    .step-text { font-size: 13px; color: var(--text); line-height: 1.55; }
+    .source-badge { background: var(--warm-light); border: 0.5px solid rgba(196,149,106,0.3); border-radius: 8px; padding: 9px 11px; font-size: 11px; color: var(--warm); display: flex; align-items: center; gap: 6px; }
+
+    /* ── CHAT ── */
+    .chat-header { background: linear-gradient(160deg,#d4e8d4,#e8f4e0); padding: 14px 18px 12px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .ai-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--sage-light); border: 1.5px solid var(--sage-mid); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .chat-name { font-family: 'Lora', serif; font-size: 15px; color: var(--moss); font-weight: 500; }
+    .chat-status-txt { font-size: 10px; color: var(--muted); }
+    .status-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #6abf6a; margin-right: 3px; }
+    .exit-btn { padding: 5px 10px; border-radius: 9px; border: 0.5px solid rgba(176,48,48,0.35); background: var(--danger-light); font-size: 11px; font-weight: 500; color: var(--danger); cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; }
+    .ai-disclosure { background: var(--info-light); border-bottom: 0.5px solid rgba(26,95,122,0.15); padding: 7px 14px; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .ai-disclosure p { font-size: 11px; color: var(--info); line-height: 1.4; flex: 1; }
+    .privacy-bar { background: #f0f5e8; border-bottom: 0.5px solid rgba(90,122,90,0.12); padding: 6px 14px; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .privacy-bar p { font-size: 10px; color: var(--muted); line-height: 1.4; }
+    .crisis-banner { background: var(--danger-light); border: 1.5px solid rgba(176,48,48,0.35); border-radius: 12px; margin: 8px 14px; padding: 12px 13px; display: none; flex-shrink: 0; }
+    .crisis-banner.show { display: block; }
+    .crisis-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .crisis-title { font-size: 12px; font-weight: 500; color: var(--danger); display: flex; align-items: center; gap: 5px; }
+    .crisis-location { font-size: 10px; color: var(--muted); background: var(--white); padding: 2px 7px; border-radius: 8px; }
+    .crisis-links { display: flex; flex-direction: column; gap: 5px; }
+    .crisis-link { display: flex; align-items: center; gap: 8px; padding: 8px 11px; background: var(--white); border: 0.5px solid rgba(176,48,48,0.15); border-radius: 9px; text-decoration: none; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; }
+    .crisis-link-icon { font-size: 14px; flex-shrink: 0; }
+    .crisis-link-name { font-size: 12px; font-weight: 500; color: var(--text); }
+    .crisis-link-sub { font-size: 10px; color: var(--muted); }
+    .crisis-dismiss { font-size: 10px; color: var(--muted); text-align: right; margin-top: 6px; cursor: pointer; text-decoration: underline; }
+    .messages { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--sand); min-height: 200px; -webkit-overflow-scrolling: touch; }
+    .msg { max-width: 84%; }
+    .msg.ai { align-self: flex-start; }
+    .msg.user { align-self: flex-end; }
+    .bubble { padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.55; }
+    .msg.ai .bubble { background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); color: var(--text); border-bottom-left-radius: 3px; }
+    .msg.user .bubble { background: var(--moss); color: var(--white); border-bottom-right-radius: 3px; }
+    .msg-time { font-size: 10px; color: var(--muted); margin-top: 2px; padding: 0 3px; }
+    .msg.user .msg-time { text-align: right; }
+    .typing { display: flex; align-items: center; gap: 4px; padding: 10px 13px; background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 14px; border-bottom-left-radius: 3px; width: fit-content; }
+    .typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--sage-mid); animation: bounce 1.2s infinite; }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+    .quick-replies { padding: 6px 14px 4px; background: var(--white); display: flex; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+    .quick-reply { padding: 5px 10px; border-radius: 12px; border: 0.5px solid rgba(90,122,90,0.3); background: var(--sage-light); font-size: 11px; color: var(--moss); cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; }
+    .quick-reply:hover { background: var(--sage-mid); color: var(--white); }
+    .chat-input-row { padding: 9px 14px 13px; background: var(--white); border-top: 0.5px solid rgba(90,122,90,0.12); display: flex; gap: 7px; align-items: flex-end; flex-shrink: 0; }
+    .chat-input { flex: 1; border: 0.5px solid rgba(90,122,90,0.25); border-radius: 18px; padding: 9px 13px; font-size: 13px; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--sand); resize: none; max-height: 80px; overflow-y: auto; }
+    .chat-input:focus { outline: none; border-color: var(--sage); }
+    .send-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--moss); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .send-btn svg { width: 14px; height: 14px; fill: var(--white); }
+
+    /* ── PROFILE ── */
+    .profile-header { background: linear-gradient(160deg,#d4e8d4,#e8f4e0); padding: 24px 20px 20px; }
+    .profile-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--sage-light); border: 2px solid var(--sage-mid); display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 10px; }
+    .profile-name { font-family: 'Lora', serif; font-size: 19px; color: var(--moss); }
+    .profile-since { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .profile-body { padding: 14px; }
+    .profile-section { margin-bottom: 16px; }
+    .profile-section-label { font-size: 11px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .why-profile-card { background: linear-gradient(135deg,#e8f4e0,#f0f5e8); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 13px; padding: 14px; }
+    .why-profile-text { font-family: 'Lora', serif; font-size: 13px; color: var(--moss); line-height: 1.7; font-style: italic; }
+    .why-edit-link { font-size: 11px; color: var(--sage); text-decoration: underline; cursor: pointer; margin-top: 7px; display: inline-block; }
+    .loc-card { background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 12px; padding: 13px; }
+    .loc-current { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+    .loc-flag { font-size: 22px; }
+    .loc-name { font-size: 14px; font-weight: 500; color: var(--text); }
+    .loc-method { font-size: 11px; color: var(--muted); }
+    .loc-resources { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .loc-resource { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--sand); border-radius: 8px; }
+    .loc-resource-icon { font-size: 13px; flex-shrink: 0; }
+    .loc-resource-name { font-size: 12px; font-weight: 500; color: var(--text); }
+    .loc-resource-num { font-size: 11px; color: var(--info); }
+    .loc-btn { width: 100%; background: none; border: 0.5px solid rgba(90,122,90,0.3); border-radius: 9px; padding: 9px; font-size: 12px; color: var(--moss); cursor: pointer; font-family: 'DM Sans', sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .privacy-section { background: var(--info-light); border: 0.5px solid rgba(26,95,122,0.15); border-radius: 12px; padding: 12px; }
+    .privacy-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; font-size: 12px; color: var(--text); }
+    .privacy-row:last-child { margin-bottom: 0; }
+    .privacy-val { font-size: 11px; color: var(--info); font-weight: 500; }
+    .delete-btn { width: 100%; background: none; border: 0.5px solid rgba(176,48,48,0.3); border-radius: 10px; padding: 11px; font-size: 13px; color: var(--danger); cursor: pointer; font-family: 'DM Sans', sans-serif; margin-top: 6px; }
+
+    /* ── HUMAN MODAL ── */
+    .human-modal { position: absolute; inset: 0; background: rgba(245,240,232,0.96); z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    .human-modal.open { display: flex; }
+    .human-card { background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 16px; padding: 18px; width: 100%; max-height: 90svh; overflow-y: auto; }
+    .human-title { font-family: 'Lora', serif; font-size: 17px; color: var(--moss); margin-bottom: 3px; }
+    .human-loc-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); background: var(--sage-light); padding: 3px 9px; border-radius: 8px; margin-bottom: 12px; }
+    .human-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.55; }
+    .human-option { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--white); border: 0.5px solid rgba(90,122,90,0.2); border-radius: 10px; margin-bottom: 8px; cursor: pointer; text-decoration: none; transition: all 0.15s; }
+    .human-option:hover { border-color: var(--sage); background: var(--sage-light); }
+    .human-option-icon { font-size: 18px; flex-shrink: 0; }
+    .human-option-title { font-size: 13px; font-weight: 500; color: var(--text); }
+    .human-option-sub { font-size: 11px; color: var(--muted); }
+    .human-section-label { font-size: 10px; font-weight: 500; color: var(--sage); text-transform: uppercase; letter-spacing: 0.07em; margin: 12px 0 7px; }
+    .human-close { width: 100%; background: none; border: 0.5px solid rgba(90,122,90,0.25); border-radius: 10px; padding: 11px; font-size: 13px; color: var(--muted); cursor: pointer; margin-top: 4px; font-family: 'DM Sans', sans-serif; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="bg-leaves">
+    <svg style="position:absolute;top:-10px;right:20px;width:110px;height:110px;opacity:0.17" viewBox="0 0 100 100"><path d="M50 10 Q90 30 80 70 Q60 95 30 80 Q5 60 20 30 Q35 5 50 10Z" fill="#5a7a5a"/></svg>
+    <svg style="position:absolute;top:40px;left:-15px;width:90px;height:90px;opacity:0.17" viewBox="0 0 100 100"><path d="M50 10 Q90 30 80 70 Q60 95 30 80 Q5 60 20 30 Q35 5 50 10Z" fill="#3d5c3d"/></svg>
+  </div>
+
+  <!-- ONBOARDING -->
+  <div class="onboard" id="onboard">
+    <div class="ob-step active" id="ob-step-1">
+      <div class="ob-welcome">
+        <div class="ob-leaf">🌱</div>
+        <p class="ob-title">Welcome to Seedling</p>
+        <p class="ob-sub">A safe, private space to support your sobriety — one day at a time.</p>
+        <div class="ob-disclosure">
+          <div class="ob-disc-row"><span class="ob-disc-icon">🤖</span><p class="ob-disc-text"><strong>AI, not a doctor.</strong> Sage is an AI coach and does not provide medical advice. For emergencies call 911 or your local emergency number.</p></div>
+          <div class="ob-disc-row"><span class="ob-disc-icon">🔒</span><p class="ob-disc-text"><strong>Your data is private.</strong> Chats are encrypted. Your data is never used to train AI models and never sold.</p></div>
+          <div class="ob-disc-row"><span class="ob-disc-icon">🇪🇺</span><p class="ob-disc-text"><strong>Compliant.</strong> EU AI Act · California SB 243 · HIPAA privacy principles. Delete your data anytime.</p></div>
+          <div class="ob-disc-row" style="margin-bottom:0"><span class="ob-disc-icon">👤</span><p class="ob-disc-text"><strong>Human support is always one tap away.</strong> "Talk to a human" button is always visible in chat.</p></div>
+        </div>
+        <button class="ob-btn" onclick="obNext(2)">I understand — let's begin</button>
+        <p class="eu-note">Classified as limited-risk under EU AI Act (2024) · California SB 243</p>
+      </div>
+    </div>
+
+    <div class="ob-step" id="ob-step-2">
+      <div class="ob-form">
+        <p class="ob-step-label">Step 1 of 3 · About you</p>
+        <p class="ob-form-title">What's your name?</p>
+        <p class="ob-form-sub">Just your first name — stored only on your device.</p>
+        <input class="ob-input" id="ob-name" type="text" placeholder="First name" autocomplete="given-name" />
+        <p class="ob-form-title" style="margin-bottom:6px">When did your sobriety journey start?</p>
+        <p class="ob-form-sub">We'll count your days from this date.</p>
+        <input class="ob-input" id="ob-date" type="date" />
+        <div class="ob-spacer"></div>
+        <button class="ob-btn" onclick="obSubmitName()">Continue</button>
+      </div>
+    </div>
+
+    <div class="ob-step" id="ob-step-3">
+      <div class="why-container">
+        <p class="ob-step-label" style="text-align:center">Step 2 of 3 · Your reason</p>
+        <p class="why-prompt">Why do you want to be sober?</p>
+        <p class="why-prompt-sub">Tap the mic and speak freely. Sage will listen and capture your reason in your own words.</p>
+        <div class="mic-area">
+          <button class="mic-btn" id="mic-btn" onclick="toggleMic()">
+            <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zm-1 16.93V20H9v2h6v-2h-2v-2.07A7 7 0 0 0 19 11h-2a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93z"/></svg>
+          </button>
+          <p class="mic-status" id="mic-status">Tap to start recording</p>
+        </div>
+        <div class="transcript-box" id="transcript-box"></div>
+        <div class="why-or"><span>or type it instead</span></div>
+        <textarea class="why-textarea" id="why-text" placeholder="e.g. I want to be present for my kids and feel healthy again..."></textarea>
+        <div class="ob-spacer"></div>
+        <button class="ob-btn" onclick="obSubmitWhy()">Continue</button>
+        <button class="ob-btn secondary" onclick="skipWhy()">Skip for now</button>
+      </div>
+    </div>
+
+    <div class="ob-step" id="ob-step-4">
+      <div class="summary-container">
+        <p class="ob-step-label" style="text-align:center">Step 3 of 3 · Your why</p>
+        <p class="why-prompt" style="margin-bottom:6px">Here's how Sage heard you</p>
+        <p class="why-prompt-sub">She's distilled your reason into a daily reminder in your own voice.</p>
+        <div id="summary-processing" style="text-align:center;padding:20px 0">
+          <div class="summary-spinner"></div>
+          <p style="font-size:13px;color:var(--muted)">Sage is listening...</p>
+        </div>
+        <div class="summary-card" id="summary-card">
+          <p class="summary-label">Your why</p>
+          <p class="summary-quote" id="summary-quote"></p>
+          <p style="font-size:12px;color:var(--muted);margin-top:6px" id="summary-name-display"></p>
+        </div>
+        <p class="summary-edit" id="summary-edit" onclick="editWhy()">Edit this</p>
+        <div class="ob-spacer"></div>
+        <button class="ob-btn" id="finish-btn" style="display:none" onclick="finishOnboarding()">Plant my seed — let's go 🌱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUMAN EXIT MODAL -->
+  <div class="human-modal" id="human-modal">
+    <div class="human-card">
+      <p class="human-title">Talk to a real person</p>
+      <div class="human-loc-badge" id="modal-loc-badge">📍 Detecting location...</div>
+      <p class="human-sub">Free, confidential support — available right now.</p>
+      <div id="modal-resources"></div>
+      <p class="human-section-label">Find a meeting</p>
+      <a class="human-option" href="https://www.aa.org/find-aa" target="_blank"><span class="human-option-icon">🌐</span><div><p class="human-option-title">AA worldwide meeting finder</p><p class="human-option-sub">In-person &amp; online, global</p></div></a>
+      <a class="human-option" href="https://www.smartrecovery.org/community/calendar.php" target="_blank"><span class="human-option-icon">🌿</span><div><p class="human-option-title">SMART Recovery meetings</p><p class="human-option-sub">Evidence-based, international</p></div></a>
+      <button class="human-close" onclick="document.getElementById('human-modal').classList.remove('open')">Back to Sage</button>
+    </div>
+  </div>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <span class="app-name">Seedling</span>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showView('home')">Home</button>
+      <button class="nav-tab" onclick="showView('library')">Coping</button>
+      <button class="nav-tab" onclick="showView('chat')">Chat</button>
+      <button class="nav-tab" onclick="showView('profile')">Profile</button>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <div class="view active" id="view-home">
+    <div class="home-hero">
+      <div class="days-ring">
+        <svg viewBox="0 0 130 130">
+          <circle cx="65" cy="65" r="53" fill="none" stroke="#d4e8d4" stroke-width="9"/>
+          <circle cx="65" cy="65" r="53" fill="none" stroke="#5a7a5a" stroke-width="9" stroke-dasharray="333" stroke-dashoffset="90" stroke-linecap="round" id="home-ring"/>
+        </svg>
+        <div class="days-center"><span class="days-number" id="home-days">0</span><span class="days-label">days sober</span></div>
+      </div>
+      <p class="home-subtitle" id="home-greeting">You're growing every single day.</p>
+      <p class="home-date" id="home-since">Start your journey today</p>
+    </div>
+    <div class="streak-row" id="streak-row"></div>
+    <div class="cards-grid">
+      <div class="stat-card"><div class="stat-icon">🌿</div><div class="stat-num" id="home-streak">0</div><div class="stat-desc">day streak</div></div>
+      <div class="stat-card"><div class="stat-icon">💧</div><div class="stat-num" id="home-saved">$0</div><div class="stat-desc">money saved</div></div>
+      <div class="stat-card full"><div class="stat-icon">🌱</div><div class="stat-num" id="home-hours">0 hrs</div><div class="stat-desc">alcohol-free time reclaimed</div></div>
+    </div>
+    <div class="why-home-card" onclick="showView('profile')">
+      <p class="why-home-label">🌿 Your why</p>
+      <p class="why-home-text" id="why-home-text">Complete onboarding to set your reason</p>
+    </div>
+    <button class="urge-btn" onclick="goToChat()">I'm feeling an urge — talk to Sage</button>
+  </div>
+
+  <!-- LIBRARY -->
+  <div class="view" id="view-library">
+    <div id="lib-list-view" style="display:flex;flex-direction:column;flex:1">
+      <div class="lib-header"><p class="lib-title">Coping strategies</p><p class="lib-sub">Evidence-based · Source-cited · Verified</p></div>
+      <div class="lib-filters">
+        <span class="lib-filter active" onclick="filterLib(this,'all')">All</span>
+        <span class="lib-filter" onclick="filterLib(this,'breathing')">Breathing</span>
+        <span class="lib-filter" onclick="filterLib(this,'urge')">Urge control</span>
+        <span class="lib-filter" onclick="filterLib(this,'grounding')">Grounding</span>
+        <span class="lib-filter" onclick="filterLib(this,'cbt')">CBT</span>
+      </div>
+      <div class="lib-list" id="lib-list"></div>
+    </div>
+    <div class="detail-view" id="lib-detail"></div>
+  </div>
+
+  <!-- CHAT -->
+  <div class="view" id="view-chat" style="background:var(--sand)">
+    <div class="chat-header">
+      <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="#5a7a5a" stroke-width="1.5" width="20" height="20"><path d="M12 2C7 2 4 5.5 4 9.5c0 2.5 1.2 4.7 3 6.1V18l3-1.5c.6.1 1.3.2 2 .2 5 0 8-3.1 8-7.2C20 5.5 17 2 12 2z"/></svg></div>
+      <div style="flex:1"><p class="chat-name">Sage</p><p class="chat-status-txt"><span class="status-dot"></span>AI recovery coach · not a doctor</p></div>
+      <button class="exit-btn" onclick="document.getElementById('human-modal').classList.add('open')">Talk to a human</button>
+    </div>
+    <div class="ai-disclosure"><span style="font-size:13px;flex-shrink:0">🤖</span><p><strong>Sage is an AI, not a licensed therapist or doctor.</strong> Emergencies: call your local emergency number. Crisis: see resources below.</p></div>
+    <div class="privacy-bar"><span style="font-size:13px;flex-shrink:0">🔒</span><p>Encrypted · never used for AI training · not shared with third parties</p></div>
+    <div class="crisis-banner" id="crisis-banner">
+      <div class="crisis-header">
+        <div class="crisis-title"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Real support is right here</div>
+        <span class="crisis-location" id="crisis-location-badge">📍 Locating...</span>
+      </div>
+      <div class="crisis-links" id="crisis-links-container"></div>
+      <p class="crisis-dismiss" onclick="document.getElementById('crisis-banner').classList.remove('show')">Dismiss</p>
+    </div>
+    <div class="messages" id="messages">
+      <div class="msg ai"><div class="bubble" id="sage-greeting">Hi, I'm Sage 🌿 I'm an AI recovery coach — not a doctor or therapist, but I'm here to help you through cravings using evidence-based techniques. What's on your mind right now?</div><div class="msg-time">Today</div></div>
+    </div>
+    <div class="quick-replies" id="quick-replies">
+      <span class="quick-reply" onclick="sendQuick(this)">I'm feeling an urge</span>
+      <span class="quick-reply" onclick="sendQuick(this)">I need motivation</span>
+      <span class="quick-reply" onclick="sendQuick(this)">I already drank</span>
+      <span class="quick-reply" onclick="sendQuick(this)">I'm struggling badly</span>
+    </div>
+    <div class="chat-input-row">
+      <textarea class="chat-input" id="chat-input" rows="1" placeholder="Message Sage..." onkeydown="handleKey(event)"></textarea>
+      <button class="send-btn" onclick="sendMessage()"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg></button>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="view" id="view-profile">
+    <div class="profile-header">
+      <div class="profile-avatar">🌿</div>
+      <p class="profile-name" id="profile-name">Your profile</p>
+      <p class="profile-since" id="profile-since">—</p>
+    </div>
+    <div class="profile-body">
+      <div class="profile-section">
+        <p class="profile-section-label">Your why</p>
+        <div class="why-profile-card">
+          <p class="why-profile-text" id="why-profile-text">Complete onboarding to set your reason.</p>
+          <span class="why-edit-link" onclick="openEditWhy()">Edit</span>
+        </div>
+      </div>
+      <div class="profile-section">
+        <p class="profile-section-label">Crisis resources · your location</p>
+        <div class="loc-card">
+          <div class="loc-current"><span class="loc-flag" id="loc-flag">📍</span><div><p class="loc-name" id="loc-name">Detecting location...</p><p class="loc-method" id="loc-method">Based on browser language</p></div></div>
+          <div class="loc-resources" id="loc-resources-profile"></div>
+          <button class="loc-btn" onclick="requestGPS()">📡 Update with precise GPS</button>
+        </div>
+      </div>
+      <div class="profile-section">
+        <p class="profile-section-label">Privacy &amp; data</p>
+        <div class="privacy-section">
+          <div class="privacy-row"><span>AI training opt-out</span><span class="privacy-val">Enabled</span></div>
+          <div class="privacy-row"><span>Chat encryption</span><span class="privacy-val">End-to-end</span></div>
+          <div class="privacy-row"><span>Data sharing</span><span class="privacy-val">Never</span></div>
+          <div class="privacy-row" style="margin-bottom:0"><span>Compliance</span><span class="privacy-val">EU AI Act · SB 243</span></div>
+        </div>
+        <button class="delete-btn" onclick="confirmDelete()">Delete all my data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

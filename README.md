@@ -4,7 +4,7 @@ A warm, private, AI-powered sobriety companion. Built with HTML/CSS/JS + Vercel 
 
 ---
 
-## What's included
+## What's included 
 
 ```
 seedling/
